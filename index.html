@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>上海理想汽车 · 点位分布图</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  /* ── Lixiang Design Tokens · Light Premium ── */
+  :root {
+    --li-bg:           #F7F6F4;
+    --li-card:         #FFFFFF;
+    --li-card-hover:   #EFEFED;
+    --li-accent:       #A07840;
+    --li-accent-light: #C9A96E;
+    --li-accent-dim:   #7A5C30;
+    --li-text1:        #1A1A1A;
+    --li-text2:        rgba(26,26,26,0.45);
+    --li-text3:        rgba(26,26,26,0.25);
+    --li-border:       rgba(26,26,26,0.08);
+    --li-border-gold:  rgba(160,120,64,0.25);
+    --li-shadow:       0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04);
+    --li-radius:       1.5rem;
+    --font:            -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Display", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--li-bg);
+    color: var(--li-text1);
+    font-family: var(--font);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Top Nav ── */
+  nav {
+    position: relative; z-index: 1000;
+    height: 64px;
+    background: rgba(247,246,244,0.95);
+    backdrop-filter: blur(24px);
+    border-bottom: 1px solid var(--li-border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 2rem;
+    flex-shrink: 0;
+  }
+  .nav-brand {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .nav-logo {
+    width: 32px; height: 32px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .nav-title {
+    font-size: 16px; font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--li-text1);
+  }
+  .nav-subtitle {
+    font-size: 11px; font-weight: 500;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--li-accent);
+  }
+  .nav-stats {
+    display: flex; gap: 2rem; align-items: center;
+  }
+  .stat-item { text-align: right; }
+  .stat-num {
+    font-size: 20px; font-weight: 800;
+    letter-spacing: -0.04em; color: var(--li-accent);
+    line-height: 1;
+  }
+  .stat-label {
+    font-size: 10px; font-weight: 500;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--li-text2); margin-top: 2px;
+  }
+
+  /* ── Gold divider ── */
+  .gold-line {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--li-accent), transparent);
+    opacity: 0.2;
+  }
+
+  /* ── Main layout ── */
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 280px; flex-shrink: 0;
+    background: var(--li-card);
+    border-right: 1px solid var(--li-border);
+    display: flex; flex-direction: column;
+    overflow-y: auto;
+  }
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-track { background: transparent; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--li-border-gold); border-radius: 2px; }
+
+  .sidebar-section {
+    padding: 1.5rem;
+    border-bottom: 1px solid var(--li-border);
+  }
+  .section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+  .section-title {
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 0.2em; text-transform: uppercase;
+    color: var(--li-text2);
+  }
+
+  /* Toggle switch */
+  .toggle-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px;
+    border-radius: 0.75rem;
+    border: 1px solid var(--li-border);
+    background: rgba(255,255,255,0.02);
+    cursor: pointer;
+    transition: all 0.3s ease;
+    margin-bottom: 8px;
+  }
+  .toggle-row:hover {
+    border-color: var(--li-border-gold);
+    background: rgba(201,169,110,0.04);
+  }
+  .toggle-icon {
+    width: 32px; height: 32px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .toggle-icon.store { background: rgba(27,94,64,0.1); }
+  .toggle-icon.ad    { background: rgba(27,94,64,0.1); }
+  .toggle-text { flex: 1; }
+  .toggle-name {
+    font-size: 13px; font-weight: 600; color: var(--li-text1);
+    line-height: 1.2;
+  }
+  .toggle-count {
+    font-size: 11px; color: var(--li-text2); margin-top: 2px;
+  }
+  .toggle-switch {
+    position: relative; width: 36px; height: 20px; flex-shrink: 0;
+  }
+  .toggle-switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; border-radius: 9999px;
+    background: var(--li-border); cursor: pointer;
+    transition: all 0.3s ease;
+  }
+  .slider::before {
+    content: ''; position: absolute;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--li-text2);
+    left: 3px; bottom: 3px;
+    transition: all 0.3s ease;
+  }
+  input:checked + .slider { background: var(--li-accent); }
+  input:checked + .slider::before {
+    transform: translateX(16px);
+    background: #FFFFFF;
+  }
+
+  /* Point list */
+  .point-list { padding: 0 1rem 1rem; }
+  .point-item {
+    padding: 10px 12px;
+    border-radius: 0.75rem;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    margin-bottom: 4px;
+    display: flex; align-items: flex-start; gap: 10px;
+  }
+  .point-item:hover {
+    background: rgba(201,169,110,0.04);
+    border-color: var(--li-border-gold);
+  }
+  .point-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    flex-shrink: 0; margin-top: 5px;
+  }
+  .point-dot.store { background: #1B5E40; box-shadow: 0 0 5px rgba(27,94,64,0.4); }
+  .point-dot.ad    { background: #1B5E40; box-shadow: 0 0 5px rgba(27,94,64,0.4); }
+  .point-name { font-size: 12px; font-weight: 600; color: var(--li-text1); line-height: 1.3; }
+  .point-addr { font-size: 11px; color: var(--li-text2); margin-top: 2px; line-height: 1.4; }
+
+  /* ── Map ── */
+  #map {
+    flex: 1;
+    background: #F7F6F4;
+  }
+
+  /* Leaflet overrides */
+  .leaflet-container { background: #F7F6F4 !important; }
+  /* tiles already dark — no filter needed */
+  .leaflet-control-zoom a {
+    background: #FFFFFF !important;
+    color: var(--li-text1) !important;
+    border-color: var(--li-border) !important;
+  }
+  .leaflet-control-zoom a:hover {
+    background: var(--li-card-hover) !important;
+    color: var(--li-accent) !important;
+  }
+  .leaflet-control-attribution {
+    background: rgba(247,246,244,0.85) !important;
+    color: var(--li-text3) !important;
+    font-size: 10px !important;
+  }
+  .leaflet-control-attribution a { color: var(--li-accent-dim) !important; }
+
+  /* Custom popup */
+  .leaflet-popup-content-wrapper {
+    background: #FFFFFF !important;
+    border: 1px solid var(--li-border-gold) !important;
+    border-radius: 1rem !important;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.12), 0 0 30px rgba(160,120,64,0.06) !important;
+    padding: 0 !important;
+    overflow: hidden;
+  }
+  .leaflet-popup-tip {
+    background: #FFFFFF !important;
+    box-shadow: none !important;
+  }
+  .leaflet-popup-close-button {
+    color: var(--li-text2) !important;
+    font-size: 18px !important;
+    padding: 8px !important;
+  }
+  .leaflet-popup-close-button:hover { color: var(--li-accent) !important; }
+  .leaflet-popup-content { margin: 0 !important; width: auto !important; }
+
+  .popup-inner {
+    padding: 16px 20px 14px;
+    min-width: 220px; max-width: 280px;
+  }
+  .popup-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    border: 1px solid var(--li-border-gold);
+    border-radius: 9999px;
+    padding: 3px 10px;
+    background: rgba(201,169,110,0.06);
+    font-size: 10px; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: rgba(201,169,110,0.8);
+    margin-bottom: 8px;
+  }
+  .popup-badge.store { border-color: rgba(100,180,160,0.3); background: rgba(100,180,160,0.06); color: rgba(100,180,160,0.8); }
+  .popup-name {
+    font-size: 15px; font-weight: 700;
+    letter-spacing: -0.02em; color: var(--li-text1);
+    margin-bottom: 6px; line-height: 1.3;
+  }
+  .popup-addr {
+    font-size: 12px; color: var(--li-text2);
+    line-height: 1.6;
+  }
+  .popup-divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--li-accent), transparent);
+    opacity: 0.15; margin: 10px 0;
+  }
+
+  /* Custom marker icons */
+  .marker-store, .marker-ad {
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%;
+    transition: transform 0.2s ease;
+  }
+  .marker-store:hover, .marker-ad:hover { transform: scale(1.2); }
+
+  /* Active state */
+  .point-item.active {
+    background: rgba(201,169,110,0.08);
+    border-color: var(--li-border-gold);
+  }
+
+  /* Scrollbar for all */
+  * { scrollbar-width: thin; scrollbar-color: var(--li-border-gold) transparent; }
+</style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav>
+  <div class="nav-brand">
+    <div class="nav-logo">
+      <img src="data:image/png;base64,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" width="36" height="36" style="object-fit:contain"/>
+    </div>
+    <div>
+      <div class="nav-title">上海点位分布图</div>
+      <div class="nav-subtitle">Li Auto · Shanghai Coverage</div>
+    </div>
+  </div>
+  <div class="nav-stats">
+    <div class="stat-item">
+      <div class="stat-num" id="store-count">22</div>
+      <div class="stat-label">零售门店</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="ad-count">93</div>
+      <div class="stat-label">广告点位</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">14</div>
+      <div class="stat-label">覆盖区域</div>
+    </div>
+  </div>
+</nav>
+<div class="gold-line"></div>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+
+    <!-- Layer controls -->
+    <div class="sidebar-section">
+      <div class="section-header">
+        <span class="section-title">图层控制</span>
+      </div>
+
+      <div class="toggle-row" onclick="document.getElementById('toggle-store').click()">
+        <div class="toggle-icon store">
+          <img src="data:image/png;base64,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" width="20" height="20" style="object-fit:contain"/>
+        </div>
+        <div class="toggle-text">
+          <div class="toggle-name">理想零售门店</div>
+          <div class="toggle-count">22 个门店</div>
+        </div>
+        <label class="toggle-switch" onclick="event.stopPropagation()">
+          <input type="checkbox" id="toggle-store" checked onchange="toggleLayer('store', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row" onclick="document.getElementById('toggle-ad').click()">
+        <div class="toggle-icon ad">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <rect x="2" y="3" width="20" height="13" rx="2" fill="#1B5E40" opacity="0.15" stroke="#1B5E40" stroke-width="1.6"/>
+            <rect x="5" y="7" width="8" height="2" rx="1" fill="#1B5E40" opacity="0.8"/>
+            <rect x="5" y="11" width="14" height="1.5" rx="0.75" fill="#1B5E40" opacity="0.4"/>
+            <path d="M9 16v3M15 16v3M7 19h10" stroke="#1B5E40" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="toggle-text">
+          <div class="toggle-name">电梯广告点位</div>
+          <div class="toggle-count">93 个楼盘</div>
+        </div>
+        <label class="toggle-switch" onclick="event.stopPropagation()">
+          <input type="checkbox" id="toggle-ad" checked onchange="toggleLayer('ad', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Point list -->
+    <div class="sidebar-section" style="padding-bottom:0.5rem">
+      <div class="section-header">
+        <span class="section-title">零售门店</span>
+      </div>
+    </div>
+    <div class="point-list" id="store-list"></div>
+
+    <div class="sidebar-section" style="padding-bottom:0.5rem">
+      <div class="section-header">
+        <span class="section-title">广告点位</span>
+      </div>
+    </div>
+    <div class="point-list" id="ad-list"></div>
+
+  </div>
+
+  <!-- Map -->
+  <div id="map"></div>
+</div>
+
+<script>
+// ─── Data ───────────────────────────────────────────────────────────────────
+
+const STORES = [
+  { name: '上海长泰广场零售中心',       address: '浦东新区张江镇长泰广场2座1层',                        lat: 31.2012, lng: 121.5972 },
+  { name: '上海世纪汇零售中心',         address: '浦东新区世纪大道1198号世纪汇购物中心1层',             lat: 31.2388, lng: 121.5037 },
+  { name: '上海张杨路零售中心',         address: '浦东新区张杨路2689号理想汽车综合中心',                lat: 31.2175, lng: 121.5851 },
+  { name: '上海宝山龙湖天街零售中心',   address: '宝山区顾村镇丹霞山路50弄1号龙湖宝山天街F1',          lat: 31.4021, lng: 121.4318 },
+  { name: '上海合生汇零售中心',         address: '杨浦区翔殷路1099号合生汇综合广场一层',                lat: 31.2841, lng: 121.5371 },
+  { name: '上海嘉亭荟零售中心',         address: '嘉定区安亭镇墨玉南路1033号理想汽车零售中心',          lat: 31.2882, lng: 121.1681 },
+  { name: '上海凯德虹口零售中心',       address: '虹口区西江湾路388号凯德虹口龙之梦A座一楼',            lat: 31.2762, lng: 121.4991 },
+  { name: '上海南翔印象城零售中心',     address: '嘉定区陈翔公路2299号南翔印象城一楼',                  lat: 31.3582, lng: 121.2062 },
+  { name: '上海红柳路汽车城零售中心',   address: '普陀区红柳路235号理想汽车',                          lat: 31.2631, lng: 121.3682 },
+  { name: '上海中海环宇城Max零售中心',  address: '普陀区铜川路699号中海环宇城MAX购物中心B1层',          lat: 31.2491, lng: 121.3951 },
+  { name: '上海中信泰富万达零售中心',   address: '嘉定区马陆镇中信泰富万达1号门理想汽车',              lat: 31.3481, lng: 121.2672 },
+  { name: '上海静安大融城零售中心',     address: '静安区沪太路1111弄10号1楼',                          lat: 31.2818, lng: 121.4512 },
+  { name: '上海前滩L+PLAZA零售中心',    address: '浦东新区东育路345号1层07、08单元',                   lat: 31.2186, lng: 121.4985 },
+  { name: '上海长宁来福士零售中心',     address: '长宁区长宁路1191号长宁来福士广场西区一层',            lat: 31.2183, lng: 121.4148 },
+  { name: '上海奉贤天街零售中心',       address: '奉贤区金海公路3800号龙湖天街理想汽车',               lat: 30.9212, lng: 121.5101 },
+  { name: '上海虹桥南丰城零售中心',     address: '长宁区遵义路100号虹桥南丰城理想汽车',                lat: 31.1982, lng: 121.3971 },
+  { name: '上海虹桥天地零售中心',       address: '闵行区申长路688号虹桥天地购物中心1楼',               lat: 31.1921, lng: 121.3411 },
+  { name: '上海蟠龙天地零售中心',       address: '青浦区鼎誉路91弄8号DY102、DY106室',                 lat: 31.1612, lng: 121.2631 },
+  { name: '上海松江手拉手零售中心',     address: '松江区泗泾镇九干路50号11幢101-104室',                lat: 31.0601, lng: 121.3511 },
+  { name: '上海熊猫广场零售中心',       address: '青浦区赵巷镇沪青平公路2855弄1层C区101号',            lat: 31.1811, lng: 121.2141 },
+  { name: '上海复地活力城零售中心',     address: '浦东新区沪南路2229号复地活力城L1层',                  lat: 31.1318, lng: 121.5002 },
+  { name: '上海荟聚零售中心',           address: '长宁区金钟路788号',                                  lat: 31.1981, lng: 121.3621 },
+];
+
+const ADS = [
+  // 嘉定区
+  { name: '溪岸澜庭',    district: '嘉定区', address: '德园路1259弄',         lat: 31.3948, lng: 121.2687 },
+  { name: '大名城',      district: '嘉定区', address: '秦安路27弄',           lat: 31.3742, lng: 121.2519 },
+  { name: '芙蓉金厢园',  district: '嘉定区', address: '新源路218弄',          lat: 31.3801, lng: 121.2628 },
+  { name: '万达城市公寓',district: '嘉定区', address: '鹤友路336弄',          lat: 31.3698, lng: 121.2598 },
+  // 宝山区
+  { name: '馨佳园七街坊',district: '宝山区', address: '潘广路1765号',         lat: 31.4082, lng: 121.4682 },
+  { name: '大华文华苑',  district: '宝山区', address: '新沪路1099弄',         lat: 31.3961, lng: 121.5012 },
+  { name: '上寓酒店公寓',district: '宝山区', address: '新沪路1083弄',         lat: 31.3958, lng: 121.5005 },
+  // 奉贤区
+  { name: '卓越商务中心',district: '奉贤区', address: '望园南路1288弄',       lat: 30.9302, lng: 121.4792 },
+  { name: '卓越世纪中心二期',district:'奉贤区',address:'望园南路1288号',      lat: 30.9298, lng: 121.4798 },
+  // 虹口区
+  { name: '恒业公寓',    district: '虹口区', address: '恒业路388弄',          lat: 31.2751, lng: 121.5052 },
+  { name: '虹口花苑三期',district: '虹口区', address: '青云路108弄',          lat: 31.2562, lng: 121.5028 },
+  { name: '华清名苑',    district: '虹口区', address: '华昌路183弄',          lat: 31.2541, lng: 121.5041 },
+  { name: '金机大厦',    district: '虹口区', address: '横浜路123弄',          lat: 31.2658, lng: 121.5038 },
+  { name: '久乐大厦',    district: '虹口区', address: '中山北一路160号',      lat: 31.2622, lng: 121.4941 },
+  { name: '柳林公寓',    district: '虹口区', address: '柳营路45弄',           lat: 31.2712, lng: 121.5021 },
+  { name: '马华大楼',    district: '虹口区', address: '大连西路280号',        lat: 31.2731, lng: 121.4981 },
+  { name: '欧阳大厦',    district: '虹口区', address: '欧阳路561号',          lat: 31.2649, lng: 121.5013 },
+  { name: '欧阳名邸',    district: '虹口区', address: '欧阳路555弄',          lat: 31.2645, lng: 121.5010 },
+  { name: '山水苑',      district: '虹口区', address: '欧阳路681弄',          lat: 31.2659, lng: 121.5019 },
+  { name: '上外中山大楼',district: '虹口区', address: '中山北一路284号',      lat: 31.2628, lng: 121.4952 },
+  { name: '同心苑',      district: '虹口区', address: '同心路116弄',          lat: 31.2622, lng: 121.5009 },
+  { name: '兴华小区',    district: '虹口区', address: '东体育会路100弄',      lat: 31.2648, lng: 121.4981 },
+  { name: '裕群公寓',    district: '虹口区', address: '欧阳路501弄',          lat: 31.2638, lng: 121.5008 },
+  // 静安区
+  { name: '大华阳城花园',district: '静安区', address: '阳城路283弄',          lat: 31.2722, lng: 121.4591 },
+  { name: '星城美景',    district: '静安区', address: '原平路183弄',          lat: 31.2715, lng: 121.4622 },
+  { name: '阳城贵都',    district: '静安区', address: '阳城路280弄',          lat: 31.2720, lng: 121.4587 },
+  { name: '阳城世家',    district: '静安区', address: '晋城路663弄',          lat: 31.2748, lng: 121.4611 },
+  // 浦东新区
+  { name: '金色公馆',    district: '浦东新区', address: '济阳路333弄',        lat: 31.2019, lng: 121.4801 },
+  { name: '天地苑三期',  district: '浦东新区', address: '西营南路67弄',       lat: 31.1961, lng: 121.4799 },
+  { name: '地杰国际城F街坊',district:'浦东新区',address:'御桥路1978弄',       lat: 31.1872, lng: 121.5572 },
+  { name: '万科金色城市悦庭',district:'浦东新区',address:'御水路150弄',       lat: 31.1901, lng: 121.5541 },
+  { name: '御桥河滨苑',  district: '浦东新区', address: '御桥路1679弄',       lat: 31.1879, lng: 121.5549 },
+  { name: '傲园',        district: '浦东新区', address: '潍纺路59号',         lat: 31.2162, lng: 121.5398 },
+  { name: '海怡别墅',    district: '浦东新区', address: '松林路97弄',         lat: 31.2052, lng: 121.5932 },
+  { name: '海怡花园',    district: '浦东新区', address: '松林路111号',        lat: 31.2049, lng: 121.5935 },
+  { name: '锦众小区',    district: '浦东新区', address: '向城路15号',         lat: 31.2212, lng: 121.5471 },
+  { name: '梅竹大楼',    district: '浦东新区', address: '张杨路1050弄',       lat: 31.2141, lng: 121.5632 },
+  { name: '香榭丽花园',  district: '浦东新区', address: '源深路836号',        lat: 31.2328, lng: 121.5291 },
+  { name: '竹园商务公寓',district: '浦东新区', address: '福山路309号',        lat: 31.2281, lng: 121.5132 },
+  { name: '汇智湖畔家园',district: '浦东新区', address: '亮秀路180弄',        lat: 31.2542, lng: 121.5902 },
+  { name: '张江汤臣豪园三期',district:'浦东新区',address:'晨晖路828弄',       lat: 31.2498, lng: 121.5852 },
+  { name: '海德苑',      district: '浦东新区', address: '博山东路112弄',      lat: 31.2401, lng: 121.6102 },
+  { name: '锦绣河山',    district: '浦东新区', address: '博山东路20弄',       lat: 31.2398, lng: 121.6098 },
+  { name: '名典苑',      district: '浦东新区', address: '张杨路3080弄',       lat: 31.2479, lng: 121.6041 },
+  { name: '名门世家',    district: '浦东新区', address: '崮山路322弄',        lat: 31.2482, lng: 121.6038 },
+  { name: '天虹苑',      district: '浦东新区', address: '德平路1060号',       lat: 31.2381, lng: 121.6172 },
+  { name: '通联苑北区',  district: '浦东新区', address: '博山东路188弄',      lat: 31.2404, lng: 121.6111 },
+  { name: '信罗大厦',    district: '浦东新区', address: '张杨路2771号',       lat: 31.2218, lng: 121.5889 },
+  { name: '张杨花苑',    district: '浦东新区', address: '张杨路2228弄',       lat: 31.2151, lng: 121.5781 },
+  { name: '沈默花园',    district: '浦东新区', address: '韵浦路167弄',        lat: 31.2282, lng: 121.5328 },
+  { name: '泰苑公寓',    district: '浦东新区', address: '上南路7992号',       lat: 31.1762, lng: 121.4881 },
+  // 普陀区
+  { name: '安居锦竹苑',  district: '普陀区', address: '竹柳路50弄',           lat: 31.2412, lng: 121.4038 },
+  { name: '巴黎之春',    district: '普陀区', address: '富平路737弄',          lat: 31.2372, lng: 121.3942 },
+  { name: '达安春之声二期',district:'普陀区', address:'水泉路99弄',           lat: 31.2381, lng: 121.3898 },
+  { name: '达安春之声一期',district:'普陀区', address:'水泉路88弄',           lat: 31.2378, lng: 121.3894 },
+  { name: '嘉发公寓',    district: '普陀区', address: '桃浦路165弄',          lat: 31.2561, lng: 121.3672 },
+  { name: '金纺苑',      district: '普陀区', address: '曹杨路2168弄',         lat: 31.2491, lng: 121.4112 },
+  { name: '泊寓上海西站店',district:'普陀区', address:'桃浦路226号',          lat: 31.2558, lng: 121.3679 },
+  { name: '上海家园',    district: '普陀区', address: '金鼎路298弄',          lat: 31.2272, lng: 121.3818 },
+  { name: '万里晶品苑',  district: '普陀区', address: '新村路2080弄',         lat: 31.2372, lng: 121.3872 },
+  { name: '万里雅筑',    district: '普陀区', address: '富平路889弄',          lat: 31.2379, lng: 121.3961 },
+  { name: '万里一期',    district: '普陀区', address: '真华路157弄',          lat: 31.2441, lng: 121.3832 },
+  { name: '星河世纪城樱树芳庭',district:'普陀区',address:'桃浦路321弄',       lat: 31.2572, lng: 121.3691 },
+  { name: '真华苑',      district: '普陀区', address: '真华路36弄',           lat: 31.2432, lng: 121.3821 },
+  { name: '真金苑',      district: '普陀区', address: '真金路250弄',          lat: 31.2402, lng: 121.3828 },
+  { name: '真欣园',      district: '普陀区', address: '真金路251弄',          lat: 31.2401, lng: 121.3831 },
+  // 松江区
+  { name: '龙湖好望山',  district: '松江区', address: '人民北路2908弄',       lat: 31.0341, lng: 121.2222 },
+  { name: '绿地蔷薇九里',district: '松江区', address: '广富林路1502弄',       lat: 31.0282, lng: 121.2301 },
+  // 杨浦区
+  { name: '财富商业广场',district: '杨浦区', address: '国庠路28号',           lat: 31.2692, lng: 121.5261 },
+  { name: '创智坊SOHO公寓',district:'杨浦区', address:'大学路63弄',           lat: 31.2821, lng: 121.5252 },
+  { name: '东方蓝海国际广场',district:'杨浦区',address:'黄兴路1778号',        lat: 31.2718, lng: 121.5431 },
+  { name: '皇朝新城',    district: '杨浦区', address: '黄兴路1999弄',         lat: 31.2721, lng: 121.5442 },
+  { name: '蓝天小区2号院',district:'杨浦区', address:'黄兴路2053弄',          lat: 31.2724, lng: 121.5449 },
+  { name: '仁和苑',      district: '杨浦区', address: '政通路240弄',          lat: 31.2841, lng: 121.5201 },
+  { name: '文轩佳苑',    district: '杨浦区', address: '政通路95弄',           lat: 31.2838, lng: 121.5198 },
+  { name: '椰泰公寓',    district: '杨浦区', address: '政德东路88号',         lat: 31.2801, lng: 121.5228 },
+  // 长宁区
+  { name: '建宁大厦',    district: '长宁区', address: '定西路1310弄10号',     lat: 31.2212, lng: 121.4291 },
+  { name: '锦屏公寓',    district: '长宁区', address: '玉屏南路113弄',        lat: 31.2181, lng: 121.4262 },
+  { name: '老干部新苑',  district: '长宁区', address: '天山路1890弄',         lat: 31.2181, lng: 121.3862 },
+  { name: '上海花城',    district: '长宁区', address: '长宁路1818号',         lat: 31.2192, lng: 121.4182 },
+  { name: '沈南小区',    district: '长宁区', address: '长宁路1600弄',         lat: 31.2189, lng: 121.4161 },
+  { name: '武夷花园',    district: '长宁区', address: '武夷路718弄',          lat: 31.2192, lng: 121.4221 },
+  { name: '新联大楼',    district: '长宁区', address: '玉屏南路9号',          lat: 31.2178, lng: 121.4251 },
+  { name: '新时空国际商务广场',district:'长宁区',address:'汇川路99弄',        lat: 31.2182, lng: 121.3952 },
+  { name: '星辰公寓',    district: '长宁区', address: '武夷路438号',          lat: 31.2188, lng: 121.4199 },
+  { name: '悦达花苑',    district: '长宁区', address: '武夷路555弄',          lat: 31.2191, lng: 121.4211 },
+  { name: '长乐大厦',    district: '长宁区', address: '定西路1310弄8号',      lat: 31.2210, lng: 121.4289 },
+  { name: '兆丰嘉园',    district: '长宁区', address: '长宁路888号',          lat: 31.2194, lng: 121.4089 },
+  { name: '中山大楼',    district: '长宁区', address: '定西路1507号',         lat: 31.2218, lng: 121.4308 },
+  { name: '金桥大厦',    district: '长宁区', address: '延安西路2077号',       lat: 31.2221, lng: 121.4301 },
+];
+
+// ─── Map init ────────────────────────────────────────────────────────────────
+
+const map = L.map('map', {
+  center: [31.23, 121.47],
+  zoom: 11,
+  zoomControl: true,
+  attributionControl: true,
+});
+
+// CartoDB Positron — clean light tiles
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  attribution: '© <a href="https://carto.com/">CARTO</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  subdomains: 'abcd',
+  maxZoom: 20,
+}).addTo(map);
+
+// ─── SVG Icons ───────────────────────────────────────────────────────────────
+
+function storeIcon() {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="40" height="50" viewBox="0 0 40 50">
+    <ellipse cx="20" cy="47" rx="5" ry="2" fill="rgba(0,0,0,0.15)"/>
+    <path d="M20 44 C20 44 5 29 5 18 A15 15 0 0 1 35 18 C35 29 20 44 20 44Z" fill="white" stroke="#1B5E40" stroke-width="2"/>
+    <image href="data:image/png;base64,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" x="6" y="4" width="28" height="28"/>
+  </svg>`;
+  return L.divIcon({ html: svg, className: '', iconSize: [40, 50], iconAnchor: [20, 47], popupAnchor: [0, -50] });
+}
+
+function adIcon() {
+  // Brand green circle + white billboard icon
+  const green = '#1B5E40';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="44" viewBox="0 0 36 44">
+    <ellipse cx="18" cy="42" rx="4" ry="1.8" fill="rgba(0,0,0,0.15)"/>
+    <!-- Pin shape filled green -->
+    <path d="M18 40 C18 40 5 26 5 16 A13 13 0 0 1 31 16 C31 26 18 40 18 40Z" fill="${green}" stroke="${green}" stroke-width="1"/>
+    <!-- White billboard: screen + stand -->
+    <rect x="9" y="9" width="18" height="12" rx="2" fill="white" opacity="0.95"/>
+    <rect x="11" y="12" width="10" height="1.8" rx="0.9" fill="${green}" opacity="0.7"/>
+    <rect x="11" y="15" width="14" height="1.5" rx="0.7" fill="${green}" opacity="0.4"/>
+    <line x1="15" y1="21" x2="13.5" y2="26" stroke="white" stroke-width="1.5" stroke-linecap="round" opacity="0.9"/>
+    <line x1="21" y1="21" x2="22.5" y2="26" stroke="white" stroke-width="1.5" stroke-linecap="round" opacity="0.9"/>
+    <line x1="13" y1="26" x2="23" y2="26" stroke="white" stroke-width="1.5" stroke-linecap="round" opacity="0.9"/>
+  </svg>`;
+  return L.divIcon({ html: svg, className: '', iconSize: [36, 44], iconAnchor: [18, 42], popupAnchor: [0, -44] });
+}
+
+// ─── Markers ──────────────────────────────────────────────────────────────────
+
+const storeMarkers = [];
+const adMarkers = [];
+let storeLayer = L.layerGroup().addTo(map);
+let adLayer    = L.layerGroup().addTo(map);
+
+function buildPopup(type, name, address, district) {
+  const isStore = type === 'store';
+  const badgeClass = isStore ? 'store' : '';
+  const badgeText  = isStore ? '理想门店' : `广告点位 · ${district}`;
+  return `<div class="popup-inner">
+    <div class="popup-badge ${badgeClass}">${badgeText}</div>
+    <div class="popup-name">${name}</div>
+    <div class="popup-divider"></div>
+    <div class="popup-addr">上海市${district ? district + ' ' : ''}${address}</div>
+  </div>`;
+}
+
+STORES.forEach((s, i) => {
+  const marker = L.marker([s.lat, s.lng], { icon: storeIcon() })
+    .bindPopup(buildPopup('store', s.name, s.address, ''), { maxWidth: 300 });
+  marker.on('click', () => highlightListItem('store', i));
+  storeLayer.addLayer(marker);
+  storeMarkers.push(marker);
+});
+
+ADS.forEach((a, i) => {
+  const marker = L.marker([a.lat, a.lng], { icon: adIcon() })
+    .bindPopup(buildPopup('ad', a.name, a.address, a.district), { maxWidth: 300 });
+  marker.on('click', () => highlightListItem('ad', i));
+  adLayer.addLayer(marker);
+  adMarkers.push(marker);
+});
+
+// ─── Layer toggle ─────────────────────────────────────────────────────────────
+
+function toggleLayer(type, show) {
+  if (type === 'store') {
+    show ? storeLayer.addTo(map) : map.removeLayer(storeLayer);
+  } else {
+    show ? adLayer.addTo(map) : map.removeLayer(adLayer);
+  }
+}
+
+// ─── Sidebar list ─────────────────────────────────────────────────────────────
+
+function buildList() {
+  const storeList = document.getElementById('store-list');
+  const adList    = document.getElementById('ad-list');
+
+  STORES.forEach((s, i) => {
+    const el = document.createElement('div');
+    el.className = 'point-item';
+    el.id = `store-item-${i}`;
+    el.innerHTML = `
+      <span class="point-dot store"></span>
+      <div>
+        <div class="point-name">${s.name}</div>
+        <div class="point-addr">${s.address}</div>
+      </div>`;
+    el.onclick = () => flyTo('store', i);
+    storeList.appendChild(el);
+  });
+
+  ADS.forEach((a, i) => {
+    const el = document.createElement('div');
+    el.className = 'point-item';
+    el.id = `ad-item-${i}`;
+    el.innerHTML = `
+      <span class="point-dot ad"></span>
+      <div>
+        <div class="point-name">${a.name}</div>
+        <div class="point-addr">${a.district} · ${a.address}</div>
+      </div>`;
+    el.onclick = () => flyTo('ad', i);
+    adList.appendChild(el);
+  });
+}
+
+function flyTo(type, index) {
+  const markers = type === 'store' ? storeMarkers : adMarkers;
+  const data    = type === 'store' ? STORES : ADS;
+  const m = markers[index];
+  map.flyTo([data[index].lat, data[index].lng], 15, { duration: 0.8 });
+  setTimeout(() => m.openPopup(), 850);
+  highlightListItem(type, index);
+}
+
+function highlightListItem(type, index) {
+  document.querySelectorAll('.point-item').forEach(el => el.classList.remove('active'));
+  const el = document.getElementById(`${type}-item-${index}`);
+  if (el) {
+    el.classList.add('active');
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+buildList();
+</script>
+</body>
+</html>
